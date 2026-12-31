@@ -35,22 +35,16 @@ final class GyroInputTests: XCTestCase {
         XCTAssertEqual(moved([0, -10, 0], speed: 20).x, 200, accuracy: 3)
         XCTAssertEqual(moved([0, -10, 0], from: .max - 1_000_000).x, 100, accuracy: 2, "the sensor's clock wraps")
     }
-    /// Ten degrees with L2 at a depth: past `deep` a share of the way is left, and it stays so until L2 is back above `shallow`.
-    /// While L2 moves, and until it has settled, nothing does.
-    func testL2PulledDeepAimsFinelyAndAMovingFingerMovesNothing() {
-        var motion = GyroInput.Motion(speed: 10, fine: 0.5), turning = Turning()
+    /// Ten degrees go as far at any depth of L2, and nothing moves while the finger moves it.
+    func testTheDepthOfL2ChangesNothingAndAMovingFingerMovesNothing() {
+        var motion = GyroInput.Motion(speed: 10), turning = Turning()
         func turn(_ depth: Double, _ seconds: Double = 0.2) -> Double {
             total(turning.reports([0, -50, 0], seconds: seconds).flatMap { motion.receive($0, pull: depth, at: $0.time) }).x
         }
-        _ = turn(0.3)
-        XCTAssertEqual(turn(0.3), 100, accuracy: 2)
-        _ = turn(1); XCTAssertEqual(turn(1), 50, accuracy: 2)
-        _ = turn(0.5); XCTAssertEqual(turn(0.5), 50, accuracy: 2)
-        _ = turn(0.4); XCTAssertEqual(turn(0.4), 100, accuracy: 2)
+        for depth in [0.3, 1] { _ = turn(depth); XCTAssertEqual(turn(depth), 100, accuracy: 2) }
         var way = 0.0
-        _ = turn(1)
         for n in 1...18 { way += turn(1 - Double(n) * 0.05, 0.004) }   // let go within 72 ms: 3.6 degrees
-        XCTAssertLessThan(abs(way), 4)
+        XCTAssertLessThan(abs(way), 5)
     }
     func testARestingHandLeavesThePointerAlone() {
         XCTAssertEqual(abs(moved([0, 0.2, 0]).x), 0)

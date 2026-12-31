@@ -60,7 +60,7 @@ export const previewDefaults: Config = {
     // TASTE-508: the rest of 设置 › 光标与按键.
     swapSticks: false, cursorStick: true, scrollStick: true, l1HoldTime: 0.25, r1HoldTime: 0.25, comboHoldTime: 0.4,
     touchpadMaxGap: 0.1, webTapTime: 0.25, webChordWindow: 0.08,
-    gyroCursor: false, gyroSpeed: 18, gyroSideways: 1.4, gyroFine: 0.4,
+    gyroCursor: false, gyroSpeed: 18, gyroSideways: 1.4,
     agentStepDelay: 0.45,   // TASTE-509
     lockScreenOnLock: true,   // TASTE-511
     idleSleepMinutes: 30,   // SETTINGS-REACH
@@ -134,7 +134,7 @@ export const previewCatalog: Catalog = {
     { path: 'swapSticks', label: '左右摇杆互换', kind: 'boolean', min: null, max: null },
     { path: 'cursorStick', label: '摇杆移动光标', kind: 'boolean', min: null, max: null },
     { path: 'scrollStick', label: '摇杆滚动', kind: 'boolean', min: null, max: null },
-    { path: 'gyroCursor', label: 'L2 体感移动光标', kind: 'boolean', min: null, max: null }, parameter('gyroSpeed', '体感速度（点/度）', 1, 60), parameter('gyroSideways', '体感横向倍率', 0.5, 3), parameter('gyroFine', 'L2 深扣体感速度', 0.1, 1),
+    { path: 'gyroCursor', label: 'L2 体感移动光标', kind: 'boolean', min: null, max: null }, parameter('gyroSpeed', '体感速度（点/度）', 1, 60), parameter('gyroSideways', '体感横向倍率', 0.5, 3),
     parameter('l1HoldTime', 'L1 长按（秒）', 0.1, 1), parameter('r1HoldTime', 'R1 长按（秒）', 0.1, 1), parameter('comboHoldTime', '组合键长按时间（秒）', 0.2, 1.5),
     parameter('touchpadMaxGap', '触控板帧间上限（秒）', 0.03, 0.5), parameter('webTapTime', '网页 L1 单击（秒）', 0.1, 0.6),
     parameter('webChordWindow', '网页 L1+R1 同按间隔（秒）', 0.03, 0.3), parameter('agentStepDelay', 'Agent 直接档反应窗（秒）', 0.25, 2),

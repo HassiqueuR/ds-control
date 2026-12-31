@@ -202,7 +202,6 @@ No setting rows.
 | `parameters.cursorOuterDeadzone` | 光标外圈死区 | number | 0 | 0.5 |  |
 | `parameters.cursorSpeed` | 光标速度 | number | 1 | 10000 |  |
 | `parameters.fastIncrease` | R2 加速增量 | number | 0 | 5 |  |
-| `parameters.gyroFine` | L2 深扣体感速度 | number | 0.1 | 1 |  |
 | `parameters.gyroSideways` | 体感横向倍率 | number | 0.5 | 3 |  |
 | `parameters.gyroSpeed` | 体感速度（点/度） | number | 1 | 60 |  |
 | `parameters.idleSleepMinutes` | 闲置自动锁定 | number | 0 | 60 | 0, 5, 10, 15, 30, 60 |

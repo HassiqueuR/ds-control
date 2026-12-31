@@ -48,8 +48,7 @@ package struct DesktopSession {
         self.scrollSign = scrollSign ?? (configuration.parameters.invertScroll ? -1:1)
         engine = DesktopInput.Engine(enabled:enabled,sticksEnabled:sticksEnabled,rightThreshold:rightThreshold,configuration:configuration)
         touch = .init(configuration:touchConfiguration ?? configuration.parameters.touch)
-        gyro = .init(speed:configuration.parameters.gyroSpeed,sideways:configuration.parameters.gyroSideways,
-                     fine:configuration.parameters.gyroFine)
+        gyro = .init(speed:configuration.parameters.gyroSpeed,sideways:configuration.parameters.gyroSideways)
     }
     package func replacement(configuration:Configuration,rightThreshold:Float?=nil) -> Self {
         Self(configuration:configuration,rightThreshold:rightThreshold ?? self.rightThreshold,enabled:state.enabled,
@@ -169,8 +168,8 @@ package struct DesktopSession {
         return touch.receive(frame,at:now,multiplier:touchMultiplier)
     }
     package mutating func resetGyro() { gyro.reset() }
-    /// Where a finger on the touchpad may move the pointer, the controller's turn may too. L2's slowing by its depth is for the
-    /// stick; the turn has two speeds, so that turning back comes back.
+    /// Where a finger on the touchpad may move the pointer, the controller's turn may too. L2's slowing is for the stick: at any
+    /// depth the turn has one speed, so turning back comes back.
     package mutating func receiveMotion(_ sample: GyroInput.Sample, bias: SIMD3<Double>, pressed: Bool = false, at now: Double) -> [DesktopInput.Output] {
         guard gyroMoves else { gyro.reset(); return [] }
         return gyro.receive(sample,bias:bias,pressed:pressed,pull:gyroPull,at:now)
