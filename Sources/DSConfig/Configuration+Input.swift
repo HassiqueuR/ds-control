@@ -31,6 +31,9 @@ extension Configuration {
         .toggle("swapSticks", L10n.t("app.config.input.swapSticks.label"), false),
         .toggle("cursorStick", L10n.t("app.config.input.cursorStick.label"), true),
         .toggle("scrollStick", L10n.t("app.config.input.scrollStick.label"), true),
+        // The controller's turn moves the cursor while L2 is held (GyroInput.swift): off until asked for; points for each degree.
+        .toggle("gyroCursor", L10n.t("app.config.input.gyroCursor.label"), false),
+        .number("gyroSpeed", L10n.t("app.config.input.gyroSpeed.label"), 12, 1...60),
         .number("pressThreshold", L10n.t("app.config.input.pressThreshold.label"), 0.5, 0.2...0.8),
         .number("stickEdge", L10n.t("app.config.input.stickEdge.label"), 0.85, 0.6...0.98),
         .number("l1HoldTime", L10n.t("app.config.input.l1HoldTime.label"), 0.25, 0.1...1),
@@ -238,4 +241,6 @@ extension Configuration.Parameters {
     package var swapSticks: Bool { switches["swapSticks"]! }
     package var cursorStick: Bool { switches["cursorStick"]! }
     package var scrollStick: Bool { switches["scrollStick"]! }
+    package var gyroCursor: Bool { switches["gyroCursor"]! }
+    package var gyroSpeed: Double { numbers["gyroSpeed"]! }
 }

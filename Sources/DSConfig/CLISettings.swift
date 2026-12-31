@@ -72,6 +72,7 @@ package enum CLISettings {
             p("slow-down", "slowReduction", "cursor", .percent), p("speed-up", "fastIncrease", "cursor", .plain),
             p("invert-scroll", "invertScroll", "cursor", .toggle), p("swap-sticks", "swapSticks", "cursor", .toggle),
             p("cursor-stick", "cursorStick", "cursor", .toggle), p("scroll-stick", "scrollStick", "cursor", .toggle),
+            p("gyro-cursor", "gyroCursor", "cursor", .toggle), p("gyro-speed", "gyroSpeed", "cursor", .plain),
             p("zoom-deadzone", "zoomDeadzone", "cursor", .percent), p("zoom-interval", "zoomInterval", "cursor", .seconds),
             p("cursor-outer-deadzone", "cursorOuterDeadzone", "cursor", .percent, rare: true),
             p("scroll-outer-deadzone", "scrollOuterDeadzone", "cursor", .percent, rare: true),

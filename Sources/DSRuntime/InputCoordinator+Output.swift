@@ -23,6 +23,14 @@ extension InputCoordinator {
         if claimed {session.resetTouch()}
         process(claimed ? []:session.receiveTouch(frame,at:strokeTime ?? now),at:now)
     }
+    /// The controller's turn, once for each report. Whatever keeps a finger from moving the pointer keeps this from it too.
+    package func receiveMotion(_ motion:GyroInput.Sample,at now:Double) {
+        gyroBias.learn(motion,steering:session.gyroHeld)
+        guard session.gyroHeld,active,keyboard.ready,!keyboard.cleanupFailed,!session.voiceBlocked,!physicalNeedsRelease,
+              !padKeyboard.isOpen,!host.touchClaimed() else {session.resetGyro();return}
+        let events=session.receiveMotion(motion,bias:gyroBias.value)
+        if !events.isEmpty {process(events,at:now)}
+    }
     package func warn(_ message:String) {lastMessage=message;print("⚠️ \(message)")}
     private func isKeyboard(_ event:DesktopInput.Output) -> Bool {
         if case .configured(_,let action,_) = event {return action.mouse == nil}

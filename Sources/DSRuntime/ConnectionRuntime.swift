@@ -293,6 +293,10 @@ package final class ConnectionRuntime {
             } else {observeTouch(device)}
             guard accepting,epoch==token else {return}
         }
+        if desktop {
+            desk.coordinator.receiveMotion(.init(next.state),at:tasks.scheduler.now())
+            guard accepting,epoch==token else {return}
+        }
         if touchNeedsRelease {
             if case .contacts(let contacts)=next.touch,contacts.isEmpty {touchNeedsRelease=false}
             return

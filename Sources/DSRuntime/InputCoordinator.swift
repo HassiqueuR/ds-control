@@ -464,6 +464,8 @@ package final class InputCoordinator {
         }
     }
     package var physicalNeedsRelease=false
+    /// Kept here and not in the session, which every App's Profile replaces.
+    package var gyroBias=GyroInput.Bias()
     package var requireVoiceNeutral=false
     package func resetPhysicalInput(at now:Double) {
         stage=TriggerStage();macros.cancel();closeWheel();closeWeb();closeKeyboard();physicalNeedsRelease=true

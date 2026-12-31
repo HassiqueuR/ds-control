@@ -284,6 +284,8 @@
     "setting.parameters.cursorSpeed.about.hint": "情境",
     "setting.parameters.cursorStick.about.hint": "情境",
     "setting.parameters.fastIncrease.about.hint": "情境",
+    "setting.parameters.gyroCursor.about.hint": "情境",
+    "setting.parameters.gyroSpeed.about.hint": "情境",
     "setting.parameters.invertScroll.about.hint": "情境",
     "setting.parameters.l1HoldTime.about.hint": "情境",
     "setting.parameters.lockScreenOnLock.about.hint": "情境",

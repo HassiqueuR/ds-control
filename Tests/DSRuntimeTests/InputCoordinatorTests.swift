@@ -7,6 +7,7 @@ import PAL
 import PALTesting
 import XCTest
 @testable import DSRuntime
+@testable import DSTesting
 
 final class InputCoordinatorTests: XCTestCase {
     private final class Feel: InteractionFeel {
@@ -85,6 +86,16 @@ final class InputCoordinatorTests: XCTestCase {
             rig.coordinator.receiveTouch(.contacts([.init(id: 1, x: 100, y: 100)]), at: 0.10)
             rig.coordinator.receiveTouch(.contacts([.init(id: 1, x: 200, y: 100)]), at: 0.11)
             XCTAssertEqual(rig.injector.sent.isEmpty, claimed)
+        }
+    }
+
+    func testTurningTheControllerMovesThePointerUnlessAPageHasTheTouchpad() {
+        let on = ConfigFixture.resolve(#"{"schemaVersion":1,"parameters":{"gyroCursor":true}}"#).configuration
+        for (configuration, claimed, still) in [(on, false, false), (on, true, true), (.builtIn, false, true)] {
+            let rig = Rig(configuration); rig.touchClaimed = claimed
+            rig.coordinator.receive(.init(l2: 1), cause: .input, at: 0.05)
+            for n in 1...50 { rig.coordinator.receiveMotion(.init(turn: [0, -30, 0], timestamp: UInt32(n) * 12_000), at: 0.05 + Double(n) * 0.004) }
+            XCTAssertEqual(rig.injector.sent.isEmpty, still)
         }
     }
 

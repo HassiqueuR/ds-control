@@ -15,7 +15,7 @@ type Parameter = Catalog['parameters'][number]
 export type ParameterGroup = 'cursor' | 'repeat' | 'touchpad' | 'alarms' | 'controller' | 'trigger'
 // Unknown parameters fall into the first group so nothing editable disappears.
 const groups: [ParameterGroup, (path: string) => boolean][] = [
-  ['cursor', path => /^(cursor|scroll|zoom|slow|fast|invert|stickEdge)/.test(path)],
+  ['cursor', path => /^(cursor|scroll|zoom|slow|fast|invert|stickEdge|gyro)/.test(path)],
   // CFG-INPUT: the timing constants (design 4.2) sit with the long-press rows.
   ['repeat', path => /^(repeat|optionsHold|combo|web|padShoulder)/.test(path) || /^(l1HoldTime|r1HoldTime|stickClickTime)$/.test(path)],
   ['touchpad', path => path.startsWith('touchpad')],
@@ -39,7 +39,7 @@ export const steps: Record<string, number> = {
   touchpadAcceleration: 0.1, optionsHoldThreshold: 0.05, comboWindow: 0.01, touchpadHoldThreshold: 0.05, reminderVolume: 5, safeThreshold: 0.01,
   cursorCurve: 0.1, scrollCurve: 0.1, cursorOuterDeadzone: 0.01, scrollOuterDeadzone: 0.01, cursorAxisDeadzone: 0.01, scrollAxisDeadzone: 0.01,
   pressThreshold: 0.01, l1HoldTime: 0.05, r1HoldTime: 0.05, stickClickTime: 0.05, comboHoldTime: 0.05, comboDoubleWindow: 0.01,
-  webTapTime: 0.01, webChordWindow: 0.01, webRepeatDelay: 0.05, webPadInterval: 0.01, webStickInterval: 0.01, padShoulderHold: 0.05, touchpadMaxGap: 0.01, stickEdge: 0.01,
+  webTapTime: 0.01, webChordWindow: 0.01, webRepeatDelay: 0.05, webPadInterval: 0.01, webStickInterval: 0.01, padShoulderHold: 0.05, touchpadMaxGap: 0.01, stickEdge: 0.01, gyroSpeed: 1,
 }
 /** 参数自己的单位和改完后的反馈（例如提醒音量停下来后放一句试听）。 */
 const sliders: Record<string, { unit: string; after?: (model: DSControlModel) => void }> = {
