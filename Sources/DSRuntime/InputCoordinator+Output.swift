@@ -26,10 +26,23 @@ extension InputCoordinator {
     /// The controller's turn, once for each report. Whatever keeps a finger from moving the pointer keeps this from it too.
     package func receiveMotion(_ motion:GyroInput.Sample,at now:Double) {
         gyroBias.learn(motion,steering:session.gyroHeld)
-        guard session.gyroHeld,active,keyboard.ready,!keyboard.cleanupFailed,!session.voiceBlocked,!physicalNeedsRelease,
-              !padKeyboard.isOpen,!host.touchClaimed() else {session.resetGyro();return}
-        let events=session.receiveMotion(motion,bias:gyroBias.value)
-        if !events.isEmpty {process(events,at:now)}
+        guard motionMoves else {session.resetGyro();host.pointer().forgetBeyond();return}
+        turnPointer(session.receiveMotion(motion,bias:gyroBias.value,pressed:!host.pointer().ready,at:now),at:now)
+    }
+    /// Between the reports, on a steady beat: a short silence of the link does not stop the pointer.
+    package func glideMotion(at now:Double) {
+        if motionMoves {turnPointer(session.glideMotion(at:now),at:now)}
+    }
+    private var motionMoves:Bool {
+        session.gyroHeld && active && keyboard.ready && !keyboard.cleanupFailed && !session.voiceBlocked && !physicalNeedsRelease &&
+            !padKeyboard.isOpen && !host.touchClaimed()
+    }
+    private func turnPointer(_ events:[DesktopInput.Output],at now:Double) {
+        guard !events.isEmpty else {return}
+        let pointer=host.pointer()
+        pointer.turning=true
+        defer {pointer.turning=false}
+        process(events,at:now)
     }
     package func warn(_ message:String) {lastMessage=message;print("⚠️ \(message)")}
     private func isKeyboard(_ event:DesktopInput.Output) -> Bool {

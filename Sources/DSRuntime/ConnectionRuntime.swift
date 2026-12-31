@@ -607,6 +607,11 @@ package final class ConnectionRuntime {
             self.reportNeed()
             if self.desktop {desk.tick()}
         }
+        // Twice as often as the tick: as fast as a fast screen shows the pointer.
+        every(1/240) { [weak self] in
+            guard let self,self.desktop else {return}
+            desk.coordinator.glideMotion(at:self.tasks.scheduler.now())
+        }
         onResume(device)
         onStatusContext()
     }

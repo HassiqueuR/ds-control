@@ -24,6 +24,21 @@ final class PointerOutputTests: XCTestCase {
         XCTAssertTrue(pointer.ready)
     }
 
+    /// GyroInput: what the hand turns past an edge is used up first on the way back; every other move starts afresh.
+    func testATurnPastAnEdgeComesBackToWhereItBegan() {
+        let (injector, _, pointer) = make()
+        func turn(_ dx: Double, _ dy: Double = 0) { pointer.turning = true; pointer.move(dx: dx, dy: dy); pointer.turning = false }
+        func at(_ x: Double, _ y: Double, line: UInt = #line) { XCTAssertEqual(injector.pointerLocation, CGPoint(x: x, y: y), line: line) }
+        turn(-300, -250); at(0, 0)
+        turn(250); at(50, 0)
+        turn(50, 250); at(100, 200)
+        turn(-300); pointer.move(dx: 10, dy: 0); at(10, 200)
+        turn(10); at(20, 200)
+        turn(-300); pointer.forgetBeyond(); turn(10); at(10, 200)
+        turn(5000); at(1919, 200)
+        turn(-3190); at(1820, 200)
+    }
+
     func testClicksCountUpWhenNearAndSoonAndStartAgainOtherwise() {
         let (injector, clock, pointer) = make()
         func click() -> Int {

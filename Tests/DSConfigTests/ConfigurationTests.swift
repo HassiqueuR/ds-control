@@ -462,7 +462,7 @@ final class ConfigurationTests: XCTestCase {
             ("cursorDeadzone",0,0.9),("scrollDeadzone",0,0.9),("slowReduction",0,0.95),
             ("fastIncrease",0,5),("zoomDeadzone",0.13,0.95),("zoomInterval",0.05,2),
             ("repeatDelay",0.1,2),("repeatInterval",0.02,1),("touchpadSensitivity",0.01,5),
-            ("touchpadDeadzone",0,20),("touchpadAcceleration",0,3),("gyroSpeed",1,60)]
+            ("touchpadDeadzone",0,20),("touchpadAcceleration",0,3),("gyroSpeed",1,60),("gyroSideways",0.5,3)]
         for (name,lo,hi) in ranges {
             for v in [lo,hi,lo-0.001,hi+0.001] {
                 let extra = name == "scrollDeadzone" ? ",\"zoomDeadzone\":0.95" : name == "repeatInterval" ? ",\"repeatDelay\":2" : ""

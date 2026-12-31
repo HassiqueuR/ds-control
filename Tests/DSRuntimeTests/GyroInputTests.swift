@@ -16,6 +16,7 @@ private struct Turning {
         }
     }
 }
+private extension GyroInput.Sample { var time: Double { Double(timestamp) / 3_000_000 } }
 private func total(_ output: [DesktopInput.Output]) -> (x: Double, y: Double) {
     TouchSamples.movement(output).reduce((0, 0)) { ($0.0 + $1.0, $0.1 + $1.1) }
 }
@@ -23,7 +24,7 @@ private func total(_ output: [DesktopInput.Output]) -> (x: Double, y: Double) {
 final class GyroInputTests: XCTestCase {
     private func moved(_ turn: SIMD3<Double>, speed: Double = 10, seconds: Double = 1.06, from clock: UInt32 = 0) -> (x: Double, y: Double) {
         var motion = GyroInput.Motion(speed: speed), turning = Turning(clock: clock)
-        return total(turning.reports(turn, seconds: seconds).flatMap { motion.receive($0) })
+        return total(turning.reports(turn, seconds: seconds).flatMap { motion.receive($0, at: $0.time) })
     }
     func testThePointerFollowsTheController() {
         // Ten degrees at ten points each: left is y +, the top edge rising is x +. Leaning (z) moves nothing.
@@ -40,12 +41,52 @@ final class GyroInputTests: XCTestCase {
     }
     func testTheFirstMomentARepeatedReportAndAGapMoveNothing() {
         var motion = GyroInput.Motion(speed: 10), turning = Turning()
-        XCTAssertTrue(turning.reports([0, -100, 0], seconds: 0.06).flatMap { motion.receive($0) }.isEmpty)
+        XCTAssertTrue(turning.reports([0, -100, 0], seconds: 0.06).flatMap { motion.receive($0, at: $0.time) }.isEmpty)
         let next = turning.reports([0, -100, 0], seconds: 0.012)
-        XCTAssertFalse(next.flatMap { motion.receive($0) }.isEmpty)
-        XCTAssertTrue(motion.receive(next.last!).isEmpty)
-        XCTAssertTrue(motion.receive(.init(turn: [0, -100, 0], timestamp: turning.clock &+ 600_000)).isEmpty)
-        XCTAssertTrue(motion.receive(.init(turn: [0, .nan, 0], timestamp: turning.clock &+ 612_000)).isEmpty)
+        XCTAssertFalse(next.flatMap { motion.receive($0, at: $0.time) }.isEmpty)
+        XCTAssertTrue(motion.receive(next.last!, at: next.last!.time).isEmpty)
+        for (rate, later) in [(-100, 600_000), (.nan, 612_000)] as [(Double, UInt32)] {
+            let report = GyroInput.Sample(turn: [0, rate, 0], timestamp: turning.clock &+ later)
+            XCTAssertTrue(motion.receive(report, at: report.time).isEmpty)
+        }
+    }
+    /// A swing out and back with a report every 1.25 ms, as over Bluetooth, and the link silent for 25 ms on each way.
+    func testASilentLinkNeitherStopsThePointerNorLeavesItElsewhere() {
+        for losing in [false, true] {
+            var motion = GyroInput.Motion(speed: 20), x = 0.0, out = 0.0, shown = 0.0, beat = 0.0, frozen = 0
+            for n in 0...1000 {
+                let time = Double(n) * 0.00125, swing = time - 0.1
+                while beat <= time {
+                    x += total(motion.glide(at: beat)).x
+                    if beat > 0.16, beat < 0.4, abs(x - shown) < 1 { frozen += 1 }
+                    shown = x; beat += 1.0 / 240
+                }
+                if losing, (160..<180).contains(n) || (560..<580).contains(n) { continue }
+                let rate = swing > 0 && swing < 1 ? -100 * sin(2 * Double.pi * swing) : 0
+                x += total(motion.receive(.init(turn: [0, rate, 0], timestamp: UInt32(n) * 3_750), at: time)).x
+                out = max(out, x)
+            }
+            XCTAssertEqual(frozen, 0, "losing \(losing)")
+            XCTAssertEqual(out, 636.6, accuracy: 4)
+            XCTAssertEqual(x, 0, accuracy: 2)
+        }
+    }
+    func testTheKickOfAPressIsHeldBackAndADragIsNot() {
+        /// The furthest from the start until the button is let go, and where it ends.
+        func press(_ kick: Double, down: Bool) -> (most: Double, end: Double) {
+            var motion = GyroInput.Motion(speed: 20), y = 0.0, most = 0.0
+            for n in 1...400 {
+                let time = Double(n) * 0.00125
+                let rate = (161..<193).contains(n) ? kick : (233..<265).contains(n) ? -kick : 0
+                y += total(motion.receive(.init(turn: [rate, 0, 0], timestamp: UInt32(n) * 3_750), pressed: down && (161..<233).contains(n), at: time)).y
+                if n < 233 { most = max(most, abs(y)) }
+            }
+            return (most, y)
+        }
+        XCTAssertGreaterThan(press(15, down: false).most, 10)
+        XCTAssertLessThan(press(15, down: true).most, 4)
+        XCTAssertEqual(press(15, down: true).end, 0, accuracy: 1)
+        XCTAssertEqual(press(100, down: true).most, press(100, down: false).most, accuracy: 3)
     }
     func testTheErrorAtRestIsLearnedOnlyWhileQuietAndNotSteering() {
         let error = SIMD3(0.4, -0.8, 0.2)
@@ -61,7 +102,7 @@ final class GyroInputTests: XCTestCase {
         XCTAssertEqual(learned([0, 20, 0]), .zero)
         XCTAssertEqual(learned(error, noise: 10), .zero)
         var motion = GyroInput.Motion(speed: 60), turning = Turning()
-        XCTAssertTrue(turning.reports(error, seconds: 2).flatMap { motion.receive($0, bias: table) }.isEmpty)
+        XCTAssertTrue(turning.reports(error, seconds: 2).flatMap { motion.receive($0, bias: table, at: $0.time) }.isEmpty)
     }
 }
 
@@ -76,7 +117,7 @@ final class GyroDesktopTests: XCTestCase {
         _ = session.receive(input, cause: cause, at: now, generation: session.generation)
         var turning = Turning()
         session.resetGyro()
-        return !turning.reports([0, -30, 0], seconds: 0.2).flatMap { session.receiveMotion($0, bias: .zero) }.isEmpty
+        return !turning.reports([0, -30, 0], seconds: 0.2).flatMap { session.receiveMotion($0, bias: .zero, at: $0.time) }.isEmpty
     }
     func testOnlyWhileL2IsHeldAndOnlyWhenTurnedOn() {
         var off = session(.builtIn)

@@ -47,7 +47,7 @@ package struct DesktopSession {
         self.scrollSign = scrollSign ?? (configuration.parameters.invertScroll ? -1:1)
         engine = DesktopInput.Engine(enabled:enabled,sticksEnabled:sticksEnabled,rightThreshold:rightThreshold,configuration:configuration)
         touch = .init(configuration:touchConfiguration ?? configuration.parameters.touch)
-        gyro = .init(speed:configuration.parameters.gyroSpeed)
+        gyro = .init(speed:configuration.parameters.gyroSpeed,sideways:configuration.parameters.gyroSideways)
     }
     package func replacement(configuration:Configuration,rightThreshold:Float?=nil) -> Self {
         Self(configuration:configuration,rightThreshold:rightThreshold ?? self.rightThreshold,enabled:state.enabled,
@@ -167,8 +167,10 @@ package struct DesktopSession {
     }
     package mutating func resetGyro() { gyro.reset() }
     /// Where a finger on the touchpad may move the pointer, the controller's turn may too. L2's slowing is for the stick.
-    package mutating func receiveMotion(_ sample: GyroInput.Sample, bias: SIMD3<Double>) -> [DesktopInput.Output] {
-        guard active,gyroHeld,engine.touchpadAllowed,!engine.outputBlocked else { gyro.reset(); return [] }
-        return gyro.receive(sample,bias:bias)
+    package mutating func receiveMotion(_ sample: GyroInput.Sample, bias: SIMD3<Double>, pressed: Bool = false, at now: Double) -> [DesktopInput.Output] {
+        guard gyroMoves else { gyro.reset(); return [] }
+        return gyro.receive(sample,bias:bias,pressed:pressed,at:now)
     }
+    package mutating func glideMotion(at now: Double) -> [DesktopInput.Output] { gyroMoves ? gyro.glide(at:now):[] }
+    private var gyroMoves: Bool { active && gyroHeld && engine.touchpadAllowed && !engine.outputBlocked }
 }

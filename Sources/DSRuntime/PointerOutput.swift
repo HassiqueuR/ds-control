@@ -25,6 +25,11 @@ package final class PointerOutput {
     /// click (click state 1) and leaves the controller's count alone.
     package var countsClicks = true
     private var here: CGPoint { location?() ?? injector.pointerLocation }
+    /// Set while the controller's turn moves the pointer (GyroInput). What an edge stops is remembered then and used up
+    /// first on the way back: when the hand is back, so is the pointer. Every other move forgets it.
+    package var turning = false
+    private var beyond = CGPoint.zero
+    package func forgetBeyond() { beyond = .zero }
 
     private let injector: any InputInjector
     private let currentClock: () -> any EngineClock
@@ -116,9 +121,15 @@ package final class PointerOutput {
         let bounds = bounds()
         var p = here
         let scale = scaled ? unitsPerPoint(p) : 1, dx = dx * scale, dy = dy * scale
-        if !dryRun, crossing, !leftHeld, crossed(p, dx, dy) { return }
-        p.x = min(max(p.x + dx, bounds.minX), bounds.maxX - 1)
-        p.y = min(max(p.y + dy, bounds.minY), bounds.maxY - 1)
+        if !turning { beyond = .zero }
+        if !dryRun, crossing, !leftHeld, crossed(p, dx, dy) { beyond = .zero; return }
+        // Off the edge again without us: somebody else moved it.
+        if p.x > bounds.minX + 1, p.x < bounds.maxX - 2 { beyond.x = 0 }
+        if p.y > bounds.minY + 1, p.y < bounds.maxY - 2 { beyond.y = 0 }
+        let to = CGPoint(x: p.x + beyond.x + dx, y: p.y + beyond.y + dy)
+        p.x = min(max(to.x, bounds.minX), bounds.maxX - 1)
+        p.y = min(max(to.y, bounds.minY), bounds.maxY - 1)
+        if turning { beyond = CGPoint(x: to.x - p.x, y: to.y - p.y) }
         if dryRun { return }
         post(.pointerMove(to: p, delta: Vector(dx: dx.rounded(), dy: dy.rounded()), held: heldButtons))
     }

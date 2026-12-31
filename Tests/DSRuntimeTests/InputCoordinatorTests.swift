@@ -96,6 +96,9 @@ final class InputCoordinatorTests: XCTestCase {
             rig.coordinator.receive(.init(l2: 1), cause: .input, at: 0.05)
             for n in 1...50 { rig.coordinator.receiveMotion(.init(turn: [0, -30, 0], timestamp: UInt32(n) * 12_000), at: 0.05 + Double(n) * 0.004) }
             XCTAssertEqual(rig.injector.sent.isEmpty, still)
+            let sent = rig.injector.sent.count
+            rig.coordinator.glideMotion(at: 0.26)
+            XCTAssertEqual(rig.injector.sent.count == sent, still, "it goes on while the link is silent")
         }
     }
 
