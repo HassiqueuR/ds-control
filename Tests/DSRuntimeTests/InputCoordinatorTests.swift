@@ -11,12 +11,13 @@ import XCTest
 
 final class InputCoordinatorTests: XCTestCase {
     private final class Feel: InteractionFeel {
-        var approaching: [Bool] = []
+        var approaching: [Bool] = [], held = false
         func setInteraction(_ demand: PressureInteraction.Demand) -> Bool { true }
         func clearInteraction(_ token: PressureInteraction.Token) {}
         func ownsInteraction(_ token: PressureInteraction.Token) -> Bool { true }
         func returnArmed() {}
         func wheelApproach(_ on: Bool) { approaching.append(on) }
+        func wheelHeld(_ on: Bool) { held = on }
     }
     private final class Log: KeyLogging {
         var enabled = false
@@ -99,6 +100,14 @@ final class InputCoordinatorTests: XCTestCase {
             let sent = rig.injector.sent.count
             rig.coordinator.glideMotion(at: 0.26)
             XCTAssertEqual(rig.injector.sent.count == sent, still, "it goes on while the link is silent")
+        }
+    }
+
+    func testNothingPushesTheTriggersUpWhileTheyHoldTheLoadoutOpen() {
+        let rig = Rig(.shipped)
+        for (now, pull, held) in [(0.1, 0, false), (0.2, 1, true), (0.3, 0.8, true), (0.4, 0.3, false)] as [(Double, Float, Bool)] {
+            rig.coordinator.receive(.init(l2: pull, r2: pull), cause: .input, at: now)
+            XCTAssertEqual(rig.feel.held, held, "\(pull)")
         }
     }
 

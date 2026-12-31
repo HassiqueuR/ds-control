@@ -32,7 +32,7 @@ package final class InputCoordinator {
     /// TSK-WHEEL: in front of `stage`. The panel and the voice coils follow its events (with the wheel's cells).
     private var wheel=SkillWheel()
     package var onWheel: ((SkillWheel.Event,SkillWheel,[SkillWheel.Slot:SkillWheel.Cell]) -> Void)?
-    private func closeWheel() {for event in wheel.cancel() {onWheel?(event,wheel,configuration.wheels.cells(wheel.wheel))}}
+    private func closeWheel() {for event in wheel.cancel() {onWheel?(event,wheel,configuration.wheels.cells(wheel.wheel))};host.feel().wheelHeld(false)}
     /// TSK-VIMIUM: the web selection layer (double-tap L1 with Chrome in front), in front of the wheel. `WebControl` sets
     /// the two hooks at startup; without them the layer never opens and never holds a shoulder back.
     private var web=WebLayer()
@@ -579,6 +579,7 @@ package final class InputCoordinator {
             wheel.computers=host.computers()   // HOP-WHEEL
             let wheeled=wheel.receive(input,wheels:configuration.wheels,at:now,opening:wheelOpening,heldOpen:heldOpen)
             host.feel().wheelApproach(wheeled.approaching)   // CFG-TRIGGER
+            host.feel().wheelHeld(wheel.isOpen && heldOpen == nil)
             if !wheel.isOpen {wheelHeldBy=nil}
             input=wheeled.input
             for event in wheeled.events {

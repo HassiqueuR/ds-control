@@ -220,6 +220,9 @@ final class TriggerPlaybackTests: XCTestCase {
         XCTAssertEqual(frames.count, before, "nothing changes: nothing sent")
         playback.front(app: "com.example.game", in: c)
         XCTAssertEqual(last.right, try preset("damped-wall"))
+        // It does not push the triggers up while they hold the loadout open.
+        playback.wheelHeld(true); XCTAssertEqual(last.right, off)
+        playback.wheelHeld(false); XCTAssertEqual(last.right, try preset("damped-wall"))
         // Anything else on that trigger wins.
         try playback.setWall(named: "confirm-wall", side: .right, on: true)
         XCTAssertEqual(last.right, try preset("confirm-wall"))

@@ -41,7 +41,7 @@ export function splitUnit(label: string): { title: string; unit?: string } {
 /** UI-0.6.1: the numbers that are a share of something (a press, a push, a speed), read and set in percent, as `dsctl`
  *  does (`Setting.Unit.percent` in CLISettings.swift). The configuration keeps the fraction. */
 const percent = new Set(['cursorDeadzone', 'scrollDeadzone', 'zoomDeadzone', 'cursorOuterDeadzone', 'scrollOuterDeadzone', 'cursorAxisDeadzone', 'scrollAxisDeadzone',
-  'slowReduction', 'stickEdge', 'safeThreshold', 'pressThreshold', 'light.brightness'])
+  'slowReduction', 'gyroFine', 'stickEdge', 'safeThreshold', 'pressThreshold', 'light.brightness'])
 const perSecond = new Set(['cursorSpeed', 'scrollSpeed'])
 /** How a number (a parameter's name, or a `catalog.settings` path) is read: its name without the unit, the unit, and what the stored number is multiplied by. */
 export function parameterUnit(path: string, label: string): { title: string; unit: string; scale: number } {

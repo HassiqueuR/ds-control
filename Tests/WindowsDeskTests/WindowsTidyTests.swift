@@ -22,6 +22,7 @@ final class WindowsTidyTests: XCTestCase {
         func ownsInteraction(_ token: PressureInteraction.Token) -> Bool { true }
         func returnArmed() {}
         func wheelApproach(_ on: Bool) {}
+        func wheelHeld(_ on: Bool) {}
     }
     private final class Log: KeyLogging { var enabled = false; func record(_ text: String) {} }
     private final class Output: ControllerFeedback {

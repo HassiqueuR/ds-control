@@ -18,6 +18,8 @@ package protocol InteractionFeel: AnyObject {
     func returnArmed()
     /// Both triggers on their way to open the skill wheel, or no longer.
     func wheelApproach(_ on: Bool)
+    /// Both triggers hold the skill wheel open: nothing pushes back at them meanwhile.
+    func wheelHeld(_ on: Bool)
 }
 
 /// The key log (design 15): controller input names and action IDs only, never typed text.

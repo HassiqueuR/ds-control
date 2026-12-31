@@ -55,7 +55,7 @@ package final class HapticPlayback {
     // layer, and the front app's resting effect (below everything). Each picks its effect through `triggerUses` /
     // `triggerEffects` when published, so a changed configuration shows on the next write.
     private var audition:(left:TriggerSound?,right:TriggerSound?)=(nil,nil)
-    private var approaching=false, macroLayer=false
+    private var approaching=false, wheelHeld=false, macroLayer=false
     private var resting:(left:TriggerSound?,right:TriggerSound?)=(nil,nil)
     /// Where each trigger is (zone 0–9, by the travel calibration) and the vibration-curve re-send (`ZoneResend`).
     private var zone=(left:0,right:0)
@@ -110,7 +110,7 @@ package final class HapticPlayback {
         leftTasks.cancel(); rightTasks.cancel()
         leftWall=nil; rightWall=nil; leftEffect=nil; rightEffect=nil
         interaction=nil; interactionTasks.cancel()
-        audition=(nil,nil); approaching=false; macroLayer=false; zoneTasks.cancel()
+        audition=(nil,nil); approaching=false; wheelHeld=false; macroLayer=false; zoneTasks.cancel()
     }
     private func cancelMotor() {
         let oldAgent = agentToken; agentToken = nil
@@ -129,13 +129,13 @@ package final class HapticPlayback {
         let token=epoch
         let off=[UInt8](repeating:0,count:11)
         // CFG-TRIGGER §2.3: who wins on each trigger. The order of the uses that existed before is unchanged.
-        let feel=hapticsEnabled
+        let feel=hapticsEnabled, rests=feel && !wheelHeld
         let approach=approaching && feel ? TriggerUse.sound("wheel-approach",catalog:catalog):nil
         let macro=macroLayer && feel ? TriggerUse.sound("macro-layer",catalog:catalog):nil
         let pulse=recording && hapticsEnabled ? TriggerUse.sound("recording",catalog:catalog):nil
         let confirm=interaction != nil ? TriggerUse.sound("press-confirm",catalog:catalog):nil
-        let leftCandidates:[TriggerSound?]=[leftWall,audition.left,approach,padStep,macro,leftEffect,feel ? resting.left:nil]
-        let rightCandidates:[TriggerSound?]=[rightWall,audition.right,confirm,pulse,labRight,approach,padPull,padStep,macro,rightEffect,feel ? resting.right:nil]
+        let leftCandidates:[TriggerSound?]=[leftWall,audition.left,approach,padStep,macro,leftEffect,rests ? resting.left:nil]
+        let rightCandidates:[TriggerSound?]=[rightWall,audition.right,confirm,pulse,labRight,approach,padPull,padStep,macro,rightEffect,rests ? resting.right:nil]
         playing.left=enabled ? leftCandidates.compactMap({$0}).first : nil
         playing.right=enabled ? rightCandidates.compactMap({$0}).first : nil
         frame.left=playing.left?.bytes(zone:zone.left) ?? off
@@ -267,6 +267,12 @@ package final class HapticPlayback {
         guard on != approaching else { return }
         approaching=on
         if active,enabled,TriggerUse.sound("wheel-approach",catalog:catalog) != nil { _=publish() }
+    }
+    /// Both triggers hold the skill wheel open: a resting effect would push them back up.
+    package func wheelHeld(_ on:Bool) {
+        guard on != wheelHeld else { return }
+        wheelHeld=on
+        if active,enabled,resting.left != nil || resting.right != nil { _=publish() }
     }
     /// The app in front, for its resting effect (`triggerEffects.apps`, else Global's `triggerEffects.global`); also
     /// called when the configuration changes.
