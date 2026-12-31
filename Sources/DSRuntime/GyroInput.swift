@@ -52,7 +52,10 @@ package enum GyroInput {
         /// Bluetooth is silent for 14 to 25 ms about twice a second, and most of what was measured meanwhile never comes.
         /// The pointer goes on at its last rate then, less and less (`fade`) and never longer than `glides`. Where the next
         /// reports say it should be instead is reached over `blend`, without a jump and without losing anything.
-        package static let late = 0.003, fade = 0.04, glides = 0.045, blend = 0.008
+        package static let late = 0.003, fade = 0.025, glides = 0.045, blend = 0.005
+        /// It goes round a bend as the hand did: straight on, a circle had a spike at every silence (recorded). The change
+        /// of the rate is taken over `recent`, and only `trust` of it goes on.
+        package static let recent = 0.008, trust = 0.7
         /// A finger that presses a button turns the controller a little. For this long most of a slow turn is held back,
         /// and given back afterwards; a fast one is the start of a drag and goes through.
         package static let press = 0.1, held = 0.8, slow = 15.0, fast = 40.0
@@ -62,6 +65,8 @@ package enum GyroInput {
         private struct Last { let clock: UInt32, rate: SIMD2<Double>, pace: Double, at: Double }
         private var last: Last?
         private var turned = 0.0, glided = 0.0
+        /// How the rate changes, a second.
+        private var bend: SIMD2<Double> = .zero
         /// The usual time between two reports on this link.
         private var usual = 0.004
         /// What the sensor said and the pointer has not done yet; how far the pointer is ahead of the sensor (below 0:
@@ -71,11 +76,19 @@ package enum GyroInput {
 
         package init(speed: Double, sideways: Double = 1) { self.speed = SIMD2(speed * sideways, speed) }
         package mutating func reset() {
-            last = nil; turned = 0; glided = 0; owed = .zero; ahead = .zero; kept = .zero; pressedAt = -.infinity
+            last = nil; turned = 0; glided = 0; owed = .zero; ahead = .zero; kept = .zero; bend = .zero; pressedAt = -.infinity
         }
 
-        /// How far `time` seconds without a report carry, in seconds at the last rate.
-        private static func carried(_ time: Double) -> Double { fade * (1 - exp(-min(time, glides) / fade)) }
+        /// The way from `start` to `end` seconds after `last` without a report: its rate and the bend, both fading.
+        private func carried(_ last: Last, from start: Double, to end: Double) -> SIMD2<Double> {
+            func straight(_ time: Double) -> Double { Self.fade * (1 - exp(-min(time, Self.glides) / Self.fade)) }
+            func round(_ time: Double) -> Double {
+                let time = min(time, Self.glides)
+                return Self.fade * (Self.fade - exp(-time / Self.fade) * (time + Self.fade))
+            }
+            let along = last.rate * (straight(end) - straight(start))
+            return along + bend * (Self.trust * (round(end) - round(start)))
+        }
         /// The part of a turn of `pace` °/s that a press holds back now.
         private func back(_ pace: Double, at now: Double) -> Double {
             now - pressedAt < Self.press ? Self.held * min(1, max(0, (Self.fast - pace) / (Self.fast - Self.slow))) : 0
@@ -99,7 +112,8 @@ package enum GyroInput {
             guard elapsed <= Self.maximumGap else { reset(); self.last = next; return [] }
             let since = max(0, now - last.at)
             let silent = glided > 0 || max(elapsed, since) > max(0.004, 2.5 * usual)
-            let more = silent ? (Self.carried(since) - Self.carried(glided)) * (1 - back(last.pace, at: now)) : 0
+            let more = silent ? carried(last, from: glided, to: since) * (1 - back(last.pace, at: now)) : .zero
+            bend += ((rate - last.rate) / elapsed - bend) * (1 - exp(-elapsed / Self.recent))
             usual += (min(elapsed, 0.02) - usual) * 0.02
             self.last = next; glided = 0; turned += elapsed
             if down, !pressed { pressedAt = now }
@@ -108,7 +122,7 @@ package enum GyroInput {
             // Between two reports the rate changes evenly: the mean of both, not the newer one, is the way turned.
             let step = (last.rate + rate) * (elapsed / 2), hold = back(pace, at: now), left = exp(-since / Self.blend)
             owed += step
-            if silent { ahead += last.rate * more - step * (1 - hold) }
+            if silent { ahead += more - step * (1 - hold) }
             ahead *= left
             if now - pressedAt < Self.press { kept += step * hold } else { kept *= left }
             return take()
@@ -119,7 +133,7 @@ package enum GyroInput {
             guard let last, turned > Self.settle else { return [] }
             let since = now - last.at
             guard since > (usual < Self.late ? Self.late : 0), since > glided, since < Self.glides else { return [] }
-            ahead += last.rate * ((Self.carried(since) - Self.carried(glided)) * (1 - back(last.pace, at: now)))
+            ahead += carried(last, from: glided, to: since) * (1 - back(last.pace, at: now))
             glided = since
             return take()
         }

@@ -71,6 +71,25 @@ final class GyroInputTests: XCTestCase {
             XCTAssertEqual(x, 0, accuracy: 2)
         }
     }
+    /// A circle of 160 points, one and a half a second, with the link silent for 25 ms five times: no spike sticks out of it.
+    func testASilentLinkFollowsTheBend() {
+        var motion = GyroInput.Motion(speed: 20), x = 0.0, y = 0.0, beat = 0.0, furthest = 0.0, middle: (x: Double, y: Double)?
+        func go(_ output: [DesktopInput.Output], at time: Double) {
+            let way = total(output); x += way.x; y += way.y
+            guard time > 0.12 else { return }
+            let center = middle ?? (x: x - 160 * cos(3 * Double.pi * time), y: y - 160 * sin(3 * Double.pi * time))
+            middle = center
+            furthest = max(furthest, abs(hypot(x - center.x, y - center.y) - 160))
+        }
+        for n in 0...1200 {
+            let time = Double(n) * 0.00125, angle = 3 * Double.pi * time
+            while beat <= time { go(motion.glide(at: beat), at: beat); beat += 1.0 / 240 }
+            if [240, 400, 560, 720, 880].contains(where: { ($0..<$0 + 20).contains(n) }) { continue }
+            let pace = 8 * 3 * Double.pi
+            go(motion.receive(.init(turn: [-pace * cos(angle), pace * sin(angle), 0], timestamp: UInt32(n) * 3_750), at: time), at: time)
+        }
+        XCTAssertLessThan(furthest, 4.2)
+    }
     func testTheKickOfAPressIsHeldBackAndADragIsNot() {
         /// The furthest from the start until the button is let go, and where it ends.
         func press(_ kick: Double, down: Bool) -> (most: Double, end: Double) {
