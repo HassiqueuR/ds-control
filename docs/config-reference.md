@@ -202,7 +202,6 @@ No setting rows.
 | `parameters.cursorOuterDeadzone` | 光标外圈死区 | number | 0 | 0.5 |  |
 | `parameters.cursorSpeed` | 光标速度 | number | 1 | 10000 |  |
 | `parameters.fastIncrease` | R2 加速增量 | number | 0 | 5 |  |
-| `parameters.gyroCursor` | L2 体感移动光标 | boolean |  |  |  |
 | `parameters.gyroSpeed` | 体感速度（点/度） | number | 1 | 60 |  |
 | `parameters.idleSleepMinutes` | 闲置自动锁定 | number | 0 | 60 | 0, 5, 10, 15, 30, 60 |
 | `parameters.l1HoldTime` | L1 组合层长按（秒） | number | 0.1 | 1 |  |
@@ -239,6 +238,7 @@ No setting rows.
 | `parameters.zoomDeadzone` | 缩放死区 | number | 0.13 | 0.95 |  |
 | `parameters.zoomInterval` | 缩放间隔（秒） | number | 0.05 | 2 |  |
 | `parameters.cursorStick` | 摇杆移动光标 | boolean |  |  |  |
+| `parameters.gyroCursor` | L2 体感移动光标 | boolean |  |  |  |
 | `parameters.invertScroll` | 反转滚动 | boolean |  |  |  |
 | `parameters.lockScreenOnLock` | 锁定时同时锁屏 | boolean |  |  |  |
 | `parameters.scrollStick` | 摇杆滚动 | boolean |  |  |  |
