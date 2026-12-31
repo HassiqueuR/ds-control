@@ -36,7 +36,7 @@ extension Configuration {
         .toggle("gyroCursor", L10n.t("app.config.input.gyroCursor.label"), false),
         .number("gyroSpeed", L10n.t("app.config.input.gyroSpeed.label"), 18, 1...60),
         .number("gyroSideways", L10n.t("app.config.input.gyroSideways.label"), 1.4, 0.5...3),
-        .number("gyroSmoothing", L10n.t("app.config.input.gyroSmoothing.label"), 0.03, 0...0.1),
+        .number("gyroSmoothing", L10n.t("app.config.input.gyroSmoothing.label"), 0, 0...0.1),
         .number("pressThreshold", L10n.t("app.config.input.pressThreshold.label"), 0.5, 0.2...0.8),
         .number("stickEdge", L10n.t("app.config.input.stickEdge.label"), 0.85, 0.6...0.98),
         .number("l1HoldTime", L10n.t("app.config.input.l1HoldTime.label"), 0.25, 0.1...1),

@@ -60,7 +60,7 @@ export const previewDefaults: Config = {
     // TASTE-508: the rest of 设置 › 光标与按键.
     swapSticks: false, cursorStick: true, scrollStick: true, l1HoldTime: 0.25, r1HoldTime: 0.25, comboHoldTime: 0.4,
     touchpadMaxGap: 0.1, webTapTime: 0.25, webChordWindow: 0.08,
-    gyroCursor: false, gyroSpeed: 18, gyroSideways: 1.4, gyroSmoothing: 0.03,
+    gyroCursor: false, gyroSpeed: 18, gyroSideways: 1.4, gyroSmoothing: 0,
     agentStepDelay: 0.45,   // TASTE-509
     lockScreenOnLock: true,   // TASTE-511
     idleSleepMinutes: 30,   // SETTINGS-REACH

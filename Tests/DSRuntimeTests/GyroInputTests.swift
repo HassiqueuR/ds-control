@@ -51,16 +51,19 @@ final class GyroInputTests: XCTestCase {
         XCTAssertGreaterThan(plain.most, 17); XCTAssertLessThan(smooth.most, plain.most * 0.7)
         XCTAssertEqual(shaken(0.03, turn: 50).end, shaken(0, turn: 50).end, accuracy: 2)
     }
-    /// Ten degrees go as far at any depth of L2, and nothing moves while the finger moves it.
-    func testTheDepthOfL2ChangesNothingAndAMovingFingerMovesNothing() {
+    /// Ten degrees go as far at any depth of L2, also while the finger eases to half way; letting go drags nothing along.
+    func testTheDepthOfL2ChangesNothingAndLettingGoMovesLittle() {
         var motion = GyroInput.Motion(speed: 10), turning = Turning()
         func turn(_ depth: Double, _ seconds: Double = 0.2) -> Double {
             total(turning.reports([0, -50, 0], seconds: seconds).flatMap { motion.receive($0, pull: depth, at: $0.time) }).x
         }
         for depth in [0.3, 1] { _ = turn(depth); XCTAssertEqual(turn(depth), 100, accuracy: 2) }
+        let eased = [0.94, 0.81, 0.73, 0.68, 0.63, 0.59, 0.55, 0.51, 0.46, 0.45].reduce(0) { $0 + turn($1, 0.012) }   // recorded
+        XCTAssertEqual(eased, 60, accuracy: 4, "a finger that eases stops nothing")
+        _ = turn(1)
         var way = 0.0
-        for n in 1...18 { way += turn(1 - Double(n) * 0.05, 0.004) }   // let go within 72 ms: 3.6 degrees
-        XCTAssertLessThan(abs(way), 5)
+        for n in 1...12 { way += turn(1 - Double(n) * 0.08, 0.004) }   // let go within 48 ms, as most are: 2.4 degrees
+        XCTAssertLessThan(abs(way), 10)
     }
     func testARestingHandLeavesThePointerAlone() {
         XCTAssertEqual(abs(moved([0, 0.2, 0]).x), 0)

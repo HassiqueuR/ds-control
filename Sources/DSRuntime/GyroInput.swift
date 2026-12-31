@@ -61,10 +61,11 @@ package enum GyroInput {
         /// and given back afterwards; a fast one is the start of a drag and goes through.
         package static let press = 0.1, held = 0.8, slow = 15.0, fast = 40.0
 
-        /// A finger that moves L2 turns the controller too, by some four degrees when it lets go (recorded): while the depth
-        /// is further than `moving` from where it was `follow` seconds ago the pointer stands still, and that turn is not
-        /// made up for.
-        package static let follow = 0.01, moving = 0.04
+        /// A finger that lets go of L2 turns the controller too, by some four degrees (recorded): while the depth is more than
+        /// `moving` below where it was `follow` seconds ago, and on its way below `gone` within `soon`, the pointer stands
+        /// still, and that turn is not made up for. A finger that only eases from the end to half way stops nothing: that
+        /// was a hitch in the middle of an aim.
+        package static let follow = 0.01, moving = 0.04, soon = 0.03, gone = 0.4
 
         /// Points for each degree, sideways and up (`parameters.gyroSpeed`, `parameters.gyroSideways`).
         private let speed: SIMD2<Double>
@@ -73,7 +74,7 @@ package enum GyroInput {
         /// held back at once, and shook more (recorded). Nothing is lost: `behind` is the way it still has to go.
         private let smoothing: Double
         private var behind: SIMD2<Double> = .zero, eased = 0.0
-        /// Where L2 was a moment ago, and whether it moves.
+        /// Where L2 was a moment ago, and whether it is being let go.
         private var level: Double?, still = false
         private struct Last { let clock: UInt32, rate: SIMD2<Double>, pace: Double, at: Double }
         private var last: Last?
@@ -140,7 +141,8 @@ package enum GyroInput {
             if down, !pressed { pressedAt = now }
             pressed = down
             let before = level ?? pull, after = before + (pull - before) * (1 - exp(-elapsed / Self.follow))
-            level = after; still = abs(pull - after) > Self.moving
+            let falls = after - pull
+            level = after; still = falls > Self.moving && pull - falls * Self.soon / Self.follow < Self.gone
             if still { owed = .zero; ahead = .zero; kept = .zero; behind = .zero }
             guard turned > Self.settle, !still else { eased = now; return [] }
             let start = owed + ahead - kept
