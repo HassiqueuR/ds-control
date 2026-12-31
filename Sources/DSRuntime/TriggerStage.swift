@@ -54,6 +54,10 @@ package struct TriggerStage {
     private var presses: [String: Press] = [:]
     private var previous: Set<String> = []
     private var combo: (prefix: [String], steps: [String], since: Double, used: Bool)?   // while a prefix is held
+    /// The keys bound after an aiming L2 are still theirs this long after it is let go: □ a moment late must not be a line
+    /// break over the text that was just selected.
+    package static let linger = 0.2
+    private var lifted: Double?
     private var hidden: Set<String> = []    // held through a sequence; hidden until each is released
     private var latched: Set<String> = []   // stick directions already counted, until that stick recentres
     private var warnedShallow = false
@@ -122,7 +126,12 @@ package struct TriggerStage {
 
     package mutating func receive(_ raw: DesktopInput.Snapshot, configuration: Configuration, at now: Double, l1Since: Double? = nil) -> Result {
         var down = Set(raw.buttons.compactMap { Self.names[$0] })
-        if raw.l2 > configuration.parameters.pressThreshold { down.insert("l2") }
+        if table?.isFor(configuration) != true { table = Table(configuration) }
+        let table = table!, triggers = table.triggers, sequences = table.sequences, doubleWindow = configuration.parameters.comboDoubleWindow
+        // L2 that aims (`parameters.gyroCursor`) with keys bound after it is held as soon as it moves the cursor, however
+        // lightly (`DesktopSession.gyroHeld`): with the cursor turning, □ is never a line break.
+        let aimer = configuration.parameters.gyroCursor && table.prefixes.contains(["l2"]) && !down.contains("l1")
+        if aimer ? raw.l2 >= (previous.contains("l2") ? 0.1 : 0.2) : raw.l2 > configuration.parameters.pressThreshold { down.insert("l2") }
         var pressed = down.subtracting(previous)
         previous = down
         var fired: [Configuration.Action] = [], before: [Set<String>] = [], reset = false, endToggle = false, notes: [String] = [], events: [ComboEvent] = []
@@ -131,15 +140,13 @@ package struct TriggerStage {
         let window = configuration.parameters.comboWindow
         func fire(_ trigger: Bindings.Trigger, _ action: Configuration.Action) { fired.append(action); notes.append(L10n.t("app.triggerStage.fired.status", ["label": trigger.label, "action": action.rawValue])); events.append(.fired(trigger.key)) }
         if toggled, !pressed.isEmpty { toggled = false; endToggle = true; hidden.formUnion(down); pressed = [] }
-        if table?.isFor(configuration) != true { table = Table(configuration) }
-        let table = table!, triggers = table.triggers, sequences = table.sequences, doubleWindow = configuration.parameters.comboDoubleWindow
 
         // A sequence starts when its prefix's last key goes down with nothing else held,
         // so L2-then-L1 stays a plain L2 + L1 and L1 + L3 + L2 stays the insurance gesture.
-        // L2 that aims (`parameters.gyroCursor`) starts its own whatever else is held: a drag may have begun before it.
-        let aiming = configuration.parameters.gyroCursor && table.prefixes.contains(["l2"]) && pressed.contains("l2") && !down.contains("l1")
+        // L2 that aims starts its own whatever else is held: a drag may have begun before it.
+        let aiming = aimer && pressed.contains("l2")
         if combo == nil, !pressed.isEmpty, let prefix = table.prefixes.first(where: { down == Set($0) && pressed.contains($0.last!) }) ?? (aiming ? ["l2"] : nil) {
-            combo = (prefix, [], now, false); presses = [:]; latched = directions(raw).1
+            combo = (prefix, [], now, false); lifted = nil; presses = [:]; latched = directions(raw).1
             if prefix.contains("l1") { reset = true }
             events.append(.step(prefix: prefix, steps: []))
         } else if combo == nil, !pressed.isEmpty, let prefix = table.prefixes.first(where: { $0.count > 1 && down == Set($0) && !pressed.contains($0.last!) }) {
@@ -156,13 +163,16 @@ package struct TriggerStage {
         // It goes on aiming: only the keys bound after it are taken, and the cursor, the clicks and the sticks work as they do
         // without them.
         let aims = combo?.prefix == ["l2"] && configuration.parameters.gyroCursor
+        if down.contains("l2") { lifted = nil } else if aims, lifted == nil { lifted = now }
+        // L1 begins something else, so it ends the wait at once.
+        let over = lifted.map { now - $0 >= Self.linger || down.contains("l1") } ?? false
         if var run = combo {
             let mine = sequences.filter { $0.prefix == run.prefix }
             let starts = { (steps: [String]) in mine.contains { $0.inputs.starts(with: steps) } }
             let order = Bindings.buttons
             for step in pressed.subtracting(run.prefix).sorted(by: { order.firstIndex(of: $0)! < order.firstIndex(of: $1)! }) + directions(raw).0 {
                 if aims {
-                    guard starts([step]) || starts(run.steps + [step]) else { continue }
+                    guard !over, starts([step]) || starts(run.steps + [step]) else { continue }
                     hidden.insert(step)
                 }
                 run.used = true
@@ -182,7 +192,7 @@ package struct TriggerStage {
                 }
             }
             if !aims { hidden.formUnion(down) }
-            if Set(run.prefix).isSubset(of: down) { combo = run }
+            if Set(run.prefix).isSubset(of: down) || aims && !over { combo = run }
             else {
                 if let exact = mine.first(where: { $0.inputs == run.steps }) { fire(exact, triggers[exact]!) }
                 // A single-key prefix let go with nothing after it was a plain press of that key.
