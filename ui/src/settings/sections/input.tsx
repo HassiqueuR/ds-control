@@ -18,7 +18,7 @@ import { settingItem } from '../context'
 import '../diagrams'
 
 const p = (...names: string[]) => names.map(name => `parameters.${name}`)
-const cursorRows = p('cursorSpeed', 'scrollSpeed', 'invertScroll', 'swapSticks', 'cursorStick', 'scrollStick', 'cursorDeadzone', 'scrollDeadzone', 'slowReduction', 'fastIncrease', 'gyroCursor', 'gyroSpeed', 'gyroSideways')
+const cursorRows = p('cursorSpeed', 'scrollSpeed', 'invertScroll', 'swapSticks', 'cursorStick', 'scrollStick', 'cursorDeadzone', 'scrollDeadzone', 'slowReduction', 'fastIncrease', 'gyroCursor', 'gyroSpeed', 'gyroSideways', 'gyroSmoothing')
 const cursorMore = p('zoomDeadzone', 'zoomInterval', 'cursorCurve', 'scrollCurve',
   'cursorOuterDeadzone', 'scrollOuterDeadzone', 'cursorAxisDeadzone', 'scrollAxisDeadzone', 'stickEdge')
 const keyRows = p('repeatDelay', 'repeatInterval', 'optionsHoldThreshold')

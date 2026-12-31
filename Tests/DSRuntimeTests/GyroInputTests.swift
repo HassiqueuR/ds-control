@@ -35,6 +35,22 @@ final class GyroInputTests: XCTestCase {
         XCTAssertEqual(moved([0, -10, 0], speed: 20).x, 200, accuracy: 3)
         XCTAssertEqual(moved([0, -10, 0], from: .max - 1_000_000).x, 100, accuracy: 2, "the sensor's clock wraps")
     }
+    /// Smoothing halves a shake of ten a second and more, and what it holds back comes: the way is as long, a little later.
+    func testSmoothingSteadiesAShakingHandAndLosesNothing() {
+        func shaken(_ smoothing: Double, turn: Double) -> (most: Double, end: Double) {
+            var motion = GyroInput.Motion(speed: 20, smoothing: smoothing), x = 0.0, most = 0.0
+            for n in 0..<600 {
+                let time = Double(n) * 0.002, moving = time > 0.1 && time < 0.9
+                let rate = moving ? turn + (turn == 0 ? 60 * cos(2 * Double.pi * 10 * (time - 0.1)) : 0) : 0
+                x += total(motion.receive(.init(turn: [0, -rate, 0], timestamp: UInt32(n) * 6_000), at: time)).x
+                most = max(most, abs(x))
+            }
+            return (most, x)
+        }
+        let plain = shaken(0, turn: 0), smooth = shaken(0.03, turn: 0)
+        XCTAssertGreaterThan(plain.most, 17); XCTAssertLessThan(smooth.most, plain.most * 0.7)
+        XCTAssertEqual(shaken(0.03, turn: 50).end, shaken(0, turn: 50).end, accuracy: 2)
+    }
     /// Ten degrees go as far at any depth of L2, and nothing moves while the finger moves it.
     func testTheDepthOfL2ChangesNothingAndAMovingFingerMovesNothing() {
         var motion = GyroInput.Motion(speed: 10), turning = Turning()
@@ -127,7 +143,8 @@ final class GyroInputTests: XCTestCase {
         }
         let table = learned(error)
         for axis in 0..<3 { XCTAssertEqual(table[axis], error[axis], accuracy: 0.01) }
-        XCTAssertEqual(learned(error, noise: 1.5, seconds: 40).y, -0.8, accuracy: 0.05, "held in a hand it takes longer")
+        XCTAssertEqual(learned(error, noise: 0.8, seconds: 40).y, -0.8, accuracy: 0.05, "not quite at rest it takes longer")
+        XCTAssertEqual(learned(error, noise: 1.6), .zero, "a hand that holds it sinks: that is not the sensor's error")
         XCTAssertEqual(learned(error, steering: true), .zero)
         XCTAssertEqual(learned([0, 20, 0]), .zero)
         XCTAssertEqual(learned(error, noise: 10), .zero)

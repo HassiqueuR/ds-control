@@ -20,9 +20,10 @@ package enum GyroInput {
     private static func seconds(from start: UInt32, to end: UInt32) -> Double { Double(end &- start) / InputReport.timestampHz }
 
     /// What the sensor reads while nothing turns. It is learned a second at a time from the moments the controller is
-    /// quiet and does not steer: a slow, careful aim must not be taken for the sensor's error.
+    /// quiet and does not steer: a slow, careful aim must not be taken for the sensor's error. Nor must a hand that only
+    /// holds it: that sinks slowly, and the cursor then crept up by half a degree a second (recorded).
     package struct Bias {
-        package static let window = 1.0, steadyHand = 2.5, table = 0.3, largest = 3.0
+        package static let window = 1.0, steadyHand = 1.0, table = 0.3, largest = 3.0
         package private(set) var value: SIMD3<Double> = .zero
         private var started: UInt32?, count = 0.0
         private var sum: SIMD3<Double> = .zero, squares: SIMD3<Double> = .zero
@@ -67,6 +68,11 @@ package enum GyroInput {
 
         /// Points for each degree, sideways and up (`parameters.gyroSpeed`, `parameters.gyroSideways`).
         private let speed: SIMD2<Double>
+        /// A hand in the air shakes several times a second. The pointer follows it this many seconds later
+        /// (`parameters.gyroSmoothing`), at every speed alike: a delay that ends when the hand speeds up lets go of what it
+        /// held back at once, and shook more (recorded). Nothing is lost: `behind` is the way it still has to go.
+        private let smoothing: Double
+        private var behind: SIMD2<Double> = .zero, eased = 0.0
         /// Where L2 was a moment ago, and whether it moves.
         private var level: Double?, still = false
         private struct Last { let clock: UInt32, rate: SIMD2<Double>, pace: Double, at: Double }
@@ -81,10 +87,12 @@ package enum GyroInput {
         private var owed: SIMD2<Double> = .zero, ahead: SIMD2<Double> = .zero, kept: SIMD2<Double> = .zero
         private var pressed = false, pressedAt = -Double.infinity
 
-        package init(speed: Double, sideways: Double = 1) { self.speed = SIMD2(speed * sideways, speed) }
+        package init(speed: Double, sideways: Double = 1, smoothing: Double = 0) {
+            self.speed = SIMD2(speed * sideways, speed); self.smoothing = smoothing
+        }
         package mutating func reset() {
             last = nil; turned = 0; glided = 0; owed = .zero; ahead = .zero; kept = .zero; bend = .zero; pressedAt = -.infinity
-            level = nil; still = false
+            level = nil; still = false; behind = .zero
         }
 
         /// The way from `start` to `end` seconds after `last` without a report: its rate and the bend, both fading.
@@ -101,8 +109,12 @@ package enum GyroInput {
         private func back(_ pace: Double, at now: Double) -> Double {
             now - pressedAt < Self.press ? Self.held * min(1, max(0, (Self.fast - pace) / (Self.fast - Self.slow))) : 0
         }
-        private mutating func take() -> [DesktopInput.Output] {
-            let show = owed + ahead - kept
+        /// The aim moved from `start`: the pointer goes after it.
+        private mutating func take(from start: SIMD2<Double>, at now: Double) -> [DesktopInput.Output] {
+            let aim = owed + ahead - kept
+            behind = smoothing > 0 ? (behind + aim - start) * exp(-max(0, now - eased) / smoothing) : .zero
+            eased = now
+            let show = aim - behind
             let x = show.x.rounded(.towardZero), y = show.y.rounded(.towardZero)
             owed -= SIMD2(x, y)
             return x == 0 && y == 0 ? [] : [.move(x, y)]
@@ -115,7 +127,7 @@ package enum GyroInput {
             let turn = sample.turn - bias, pace = hypot(turn.x, turn.y)
             let rate = SIMD2(-turn.y, -turn.x) * speed * min(1, pace / Self.steady)
             let next = Last(clock: sample.timestamp, rate: rate, pace: pace, at: now)
-            guard let last else { self.last = next; level = pull; return [] }
+            guard let last else { self.last = next; level = pull; eased = now; return [] }
             let elapsed = GyroInput.seconds(from: last.clock, to: sample.timestamp)
             guard elapsed > 0 else { return [] }   // the same sample sent again
             guard elapsed <= Self.maximumGap else { reset(); self.last = next; level = pull; return [] }
@@ -129,15 +141,16 @@ package enum GyroInput {
             pressed = down
             let before = level ?? pull, after = before + (pull - before) * (1 - exp(-elapsed / Self.follow))
             level = after; still = abs(pull - after) > Self.moving
-            if still { owed = .zero; ahead = .zero; kept = .zero }
-            guard turned > Self.settle, !still else { return [] }
+            if still { owed = .zero; ahead = .zero; kept = .zero; behind = .zero }
+            guard turned > Self.settle, !still else { eased = now; return [] }
+            let start = owed + ahead - kept
             // Between two reports the rate changes evenly: the mean of both, not the newer one, is the way turned.
             let step = (last.rate + rate) * (elapsed / 2), hold = back(pace, at: now), left = exp(-since / Self.blend)
             owed += step
             if silent { ahead += more - step * (1 - hold) }
             ahead *= left
             if now - pressedAt < Self.press { kept += step * hold } else { kept *= left }
-            return take()
+            return take(from: start, at: now)
         }
 
         /// Between the reports, on a steady beat: goes on through a silence of the link.
@@ -145,9 +158,10 @@ package enum GyroInput {
             guard let last, turned > Self.settle, !still else { return [] }
             let since = now - last.at
             guard since > (usual < Self.late ? Self.late : 0), since > glided, since < Self.glides else { return [] }
+            let start = owed + ahead - kept
             ahead += carried(last, from: glided, to: since) * (1 - back(last.pace, at: now))
             glided = since
-            return take()
+            return take(from: start, at: now)
         }
     }
 }

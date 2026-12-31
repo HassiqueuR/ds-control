@@ -104,7 +104,7 @@ final class InputCoordinatorTests: XCTestCase {
     }
 
     func testNothingPushesTheTriggersUpWhileTheyHoldTheLoadoutOpen() {
-        let rig = Rig(.shipped)
+        let rig = Rig(ConfigFixture.value(#""wheel":{"up":{"symbol":"star","name":"x","action":"copy"}}"#))
         for (now, pull, held) in [(0.1, 0, false), (0.2, 1, true), (0.3, 0.8, true), (0.4, 0.3, false)] as [(Double, Float, Bool)] {
             rig.coordinator.receive(.init(l2: pull, r2: pull), cause: .input, at: now)
             XCTAssertEqual(rig.feel.held, held, "\(pull)")

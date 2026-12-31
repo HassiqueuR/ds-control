@@ -48,7 +48,8 @@ package struct DesktopSession {
         self.scrollSign = scrollSign ?? (configuration.parameters.invertScroll ? -1:1)
         engine = DesktopInput.Engine(enabled:enabled,sticksEnabled:sticksEnabled,rightThreshold:rightThreshold,configuration:configuration)
         touch = .init(configuration:touchConfiguration ?? configuration.parameters.touch)
-        gyro = .init(speed:configuration.parameters.gyroSpeed,sideways:configuration.parameters.gyroSideways)
+        gyro = .init(speed:configuration.parameters.gyroSpeed,sideways:configuration.parameters.gyroSideways,
+                     smoothing:configuration.parameters.gyroSmoothing)
     }
     package func replacement(configuration:Configuration,rightThreshold:Float?=nil) -> Self {
         Self(configuration:configuration,rightThreshold:rightThreshold ?? self.rightThreshold,enabled:state.enabled,
