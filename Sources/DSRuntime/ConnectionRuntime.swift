@@ -601,16 +601,17 @@ package final class ConnectionRuntime {
             self.accept(frame,device:device,token:token)
         }
         if accepting,epoch==token {cancelInput=cancel} else {cancel()}
-        every(1/120) { [weak self] in
+        // One timer. Each beat keeps the pointer going through a silence of the link, as often as a fast screen shows it;
+        // every second one is the tick.
+        var between=false
+        every(1/240) { [weak self] in
             guard let self else {return}
+            if self.desktop {desk.coordinator.glideMotion(at:self.tasks.scheduler.now())}
+            between.toggle()
+            if between {return}
             self.checkStale()
             self.reportNeed()
             if self.desktop {desk.tick()}
-        }
-        // Twice as often as the tick: as fast as a fast screen shows the pointer.
-        every(1/240) { [weak self] in
-            guard let self,self.desktop else {return}
-            desk.coordinator.glideMotion(at:self.tasks.scheduler.now())
         }
         onResume(device)
         onStatusContext()
