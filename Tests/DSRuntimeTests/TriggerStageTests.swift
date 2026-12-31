@@ -100,6 +100,31 @@ final class TriggerStageTests: XCTestCase {
         XCTAssertEqual(feed([.l1],l2:0.3,at:1.81,config).events,[.shallow])
     }
 
+    /// L2 aims (`gyroCursor`): the keys bound after it are taken, and it, a click, a drag begun before it and the sticks are not.
+    func testL2ThatAimsTakesOnlyTheKeysBoundAfterIt() {
+        func config(_ aims: Bool) -> Configuration {
+            ConfigFixture.value(#""parameters":{"gyroCursor":\#(aims)},"triggers":{"seq:l2>square":"copy"}"#)
+        }
+        for held in [[], [.cross]] as [Set<DesktopInput.Button>] {
+            stage = TriggerStage()
+            let on = config(true)
+            _ = feed(held, at: 0, on)
+            _ = feed(held, l2: 1, at: 0.1, on)
+            let drag = feed([.cross], l2: 1, leftY: 1, at: 0.4, on)
+            XCTAssertEqual(drag.input.l2, 1); XCTAssertEqual(drag.input.buttons, [.cross]); XCTAssertEqual(drag.input.leftY, 1)
+            _ = feed([], l2: 1, at: 0.5, on)
+            let copy = feed([.square], l2: 1, at: 0.6, on)
+            XCTAssertEqual(copy.fired, [.copy]); XCTAssertEqual(copy.input.buttons, []); XCTAssertEqual(copy.input.l2, 1)
+            XCTAssertEqual(feed([], l2: 1, at: 0.7, on).fired, [])
+            XCTAssertEqual(feed([.square], l2: 1, at: 0.8, on).fired, [.copy])
+            XCTAssertEqual(feed([], at: 0.9, on).before.count, 0)
+            XCTAssertEqual(feed([.square], at: 1.5, on).input.buttons, [.square], "alone it is what it was")
+        }
+        stage = TriggerStage()
+        let off = config(false)
+        _ = feed([], at: 0, off); _ = feed([], l2: 1, at: 0.1, off)
+        XCTAssertEqual(feed([.cross], l2: 1, at: 0.4, off).input.buttons, [], "it holds everything back when it does not aim")
+    }
     func testAnyKeyCanBeAPrefixAndTogetherStillMeansChord() {
         let config = ConfigFixture.value(#""triggers":{"seq:cross>circle":"copy","chord:circle+cross":"cut"}"#)
         let held = feed([.cross], at: 0, config)

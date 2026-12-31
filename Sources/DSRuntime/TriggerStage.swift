@@ -136,7 +136,9 @@ package struct TriggerStage {
 
         // A sequence starts when its prefix's last key goes down with nothing else held,
         // so L2-then-L1 stays a plain L2 + L1 and L1 + L3 + L2 stays the insurance gesture.
-        if combo == nil, !pressed.isEmpty, let prefix = table.prefixes.first(where: { down == Set($0) && pressed.contains($0.last!) }) {
+        // L2 that aims (`parameters.gyroCursor`) starts its own whatever else is held: a drag may have begun before it.
+        let aiming = configuration.parameters.gyroCursor && table.prefixes.contains(["l2"]) && pressed.contains("l2") && !down.contains("l1")
+        if combo == nil, !pressed.isEmpty, let prefix = table.prefixes.first(where: { down == Set($0) && pressed.contains($0.last!) }) ?? (aiming ? ["l2"] : nil) {
             combo = (prefix, [], now, false); presses = [:]; latched = directions(raw).1
             if prefix.contains("l1") { reset = true }
             events.append(.step(prefix: prefix, steps: []))
@@ -151,11 +153,18 @@ package struct TriggerStage {
         if combo == nil, !warnedShallow, down == ["l1"], raw.l2 >= 0.15, sequences.contains(where: { $0.prefix == ["l1", "l2"] }) {
             if let since=shallowSince,now-since>=0.4 {warnedShallow = true; events.append(.shallow)}
         }
+        // It goes on aiming: only the keys bound after it are taken, and the cursor, the clicks and the sticks work as they do
+        // without them.
+        let aims = combo?.prefix == ["l2"] && configuration.parameters.gyroCursor
         if var run = combo {
             let mine = sequences.filter { $0.prefix == run.prefix }
             let starts = { (steps: [String]) in mine.contains { $0.inputs.starts(with: steps) } }
             let order = Bindings.buttons
             for step in pressed.subtracting(run.prefix).sorted(by: { order.firstIndex(of: $0)! < order.firstIndex(of: $1)! }) + directions(raw).0 {
+                if aims {
+                    guard starts([step]) || starts(run.steps + [step]) else { continue }
+                    hidden.insert(step)
+                }
                 run.used = true
                 // Pressed together with the prefix: a chord of the same keys wins (time tells them apart).
                 if run.steps.isEmpty, now - run.since <= window, let chord = triggers.keys.first(where: { $0.gesture == .chord && Set($0.inputs) == Set(run.prefix + [step]) }) {
@@ -172,12 +181,12 @@ package struct TriggerStage {
                     fire(exact, triggers[exact]!); run.steps = []
                 }
             }
-            hidden.formUnion(down)
+            if !aims { hidden.formUnion(down) }
             if Set(run.prefix).isSubset(of: down) { combo = run }
             else {
                 if let exact = mine.first(where: { $0.inputs == run.steps }) { fire(exact, triggers[exact]!) }
                 // A single-key prefix let go with nothing after it was a plain press of that key.
-                if !run.used, run.prefix.count == 1, run.prefix != ["l1"] { before.append(Set(run.prefix)); hidden.subtract(run.prefix); notes.append(L10n.t("app.triggerStage.single.status", ["input": Self.label(run.prefix[0])])) }
+                if !run.used, !aims, run.prefix.count == 1, run.prefix != ["l1"] { before.append(Set(run.prefix)); hidden.subtract(run.prefix); notes.append(L10n.t("app.triggerStage.single.status", ["input": Self.label(run.prefix[0])])) }
                 combo = nil
             }
         }
@@ -231,7 +240,7 @@ package struct TriggerStage {
         input.buttons.subtract(buttons(masked))
         input.physicalButtons?.subtract(buttons(masked))
         if masked.contains("l2") { input.l2 = 0 }
-        if combo != nil { input.leftX = 0; input.leftY = 0; input.rightX = 0; input.rightY = 0 }
+        if combo != nil, !aims { input.leftX = 0; input.leftY = 0; input.rightX = 0; input.rightY = 0 }
         let replay = before.map { names -> DesktopInput.Snapshot in var tap = input; tap.buttons.formUnion(buttons(names)); return tap }
         return Result(input: input, before: replay, fired: fired, reset: reset, endToggle: endToggle, notes: notes, events: events, showApp: showApp)
     }
