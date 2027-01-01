@@ -137,6 +137,28 @@ final class GyroInputTests: XCTestCase {
         XCTAssertEqual(press(15, down: true).end, 0, accuracy: 1)
         XCTAssertEqual(press(100, down: true).most, press(100, down: false).most, accuracy: 3)
     }
+    /// Two clicks with a hand that is never still land on one spot; a hand that leaves, or a longer press, is followed.
+    func testASecondClickLandsWhereTheFirstDid() {
+        for smoothing in [0, 0.03] {
+            var motion = GyroInput.Motion(speed: 20, smoothing: smoothing), x = 0.0, at: [Int: Double] = [:]
+            func run(_ milliseconds: Range<Int>, _ rate: Double, down: Bool = false) {
+                for n in milliseconds {
+                    x += total(motion.receive(.init(turn: [0, -rate, 0], timestamp: UInt32(n) * 3_000), pressed: down, at: Double(n) * 0.001)).x
+                    at[n] = x
+                }
+            }
+            run(0..<300, 12); run(300..<360, 22, down: true); run(360..<500, 9)
+            XCTAssertEqual(at[499]!, at[299]!, accuracy: 1, "the second press")
+            run(500..<560, 22, down: true); run(560..<880, 5)
+            XCTAssertEqual(at[879]!, at[299]!, accuracy: 1, "and a third")
+            run(880..<1200, 10)
+            XCTAssertEqual(at[1199]! - at[899]!, 60, accuracy: 8, "then it goes on, without a jump")
+            run(1200..<1250, 0, down: true); run(1250..<1500, 60)
+            XCTAssertGreaterThan(x - at[1249]!, 150, "the hand has left")
+            run(1500..<1700, 0); run(1700..<2100, 20, down: true); run(2100..<2250, 0)
+            XCTAssertEqual(x - at[1699]!, 160, accuracy: 4, "a drag loses nothing")
+        }
+    }
     func testTheErrorAtRestIsLearnedOnlyWhileQuietAndNotSteering() {
         let error = SIMD3(0.4, -0.8, 0.2)
         func learned(_ turn: SIMD3<Double>, noise: Double = 0, seconds: Double = 12, steering: Bool = false) -> SIMD3<Double> {

@@ -57,9 +57,14 @@ package enum GyroInput {
         /// It goes round a bend as the hand did: straight on, a circle had a spike at every silence (recorded). The change
         /// of the rate is taken over `recent`, and only `trust` of it goes on.
         package static let recent = 0.008, trust = 0.7
-        /// A finger that presses a button turns the controller a little. For this long most of a slow turn is held back,
-        /// and given back afterwards; a fast one is the start of a drag and goes through.
-        package static let press = 0.1, held = 0.8, slow = 15.0, fast = 40.0
+        /// A finger that presses a button turns the controller a little. For this long a slow turn is held back, and given
+        /// back afterwards; a fast one is the start of a drag and goes through.
+        package static let press = 0.1, slow = 25.0, fast = 45.0
+        /// A button let go this soon was a click, unless the controller turned further than `leaves` degrees. The pointer
+        /// goes back to where it was pressed and stays there for a second click, which Windows takes for a double click only
+        /// within two points of the first: the hand alone turned one to two degrees between the two (recorded). It moves
+        /// again when `again` seconds are over since the press, or once the hand has left.
+        package static let click = 0.2, leaves = 3.0, again = PointerOutput.doubleClickSeconds
 
         /// A finger that lets go of L2 turns the controller too, by some four degrees (recorded): while the depth is more than
         /// `moving` below where it was `follow` seconds ago, and on its way below `gone` within `soon`, the pointer stands
@@ -87,13 +92,16 @@ package enum GyroInput {
         /// behind) after a silence; what a press holds back.
         private var owed: SIMD2<Double> = .zero, ahead: SIMD2<Double> = .zero, kept: SIMD2<Double> = .zero
         private var pressed = false, pressedAt = -Double.infinity
+        /// Since the last press: how far the pointer went while the button was down, how far the controller turned (degrees),
+        /// and whether the pointer waits for a second click.
+        private var strayed: SIMD2<Double> = .zero, away: SIMD2<Double> = .zero, waits = false
 
         package init(speed: Double, sideways: Double = 1, smoothing: Double = 0) {
             self.speed = SIMD2(speed * sideways, speed); self.smoothing = smoothing
         }
         package mutating func reset() {
             last = nil; turned = 0; glided = 0; owed = .zero; ahead = .zero; kept = .zero; bend = .zero; pressedAt = -.infinity
-            level = nil; still = false; behind = .zero
+            level = nil; still = false; behind = .zero; waits = false
         }
 
         /// The way from `start` to `end` seconds after `last` without a report: its rate and the bend, both fading.
@@ -108,7 +116,19 @@ package enum GyroInput {
         }
         /// The part of a turn of `pace` °/s that a press holds back now.
         private func back(_ pace: Double, at now: Double) -> Double {
-            now - pressedAt < Self.press ? Self.held * min(1, max(0, (Self.fast - pace) / (Self.fast - Self.slow))) : 0
+            now - pressedAt < Self.press ? min(1, max(0, (Self.fast - pace) / (Self.fast - Self.slow))) : 0
+        }
+        /// A button went down or up. True: that was a click, and the pointer belongs back where it was pressed.
+        private mutating func press(_ down: Bool, at now: Double) -> Bool {
+            defer { pressed = down }
+            if down, !pressed {
+                pressedAt = now; strayed = .zero; away = .zero; waits = false
+                kept += behind; behind = .zero   // what smoothing still has to go waits too
+            } else if !down, pressed {
+                waits = now - pressedAt < Self.click && hypot(away.x, away.y) < Self.leaves
+                return waits
+            }
+            return false
         }
         /// The aim moved from `start`: the pointer goes after it.
         private mutating func take(from start: SIMD2<Double>, at now: Double) -> [DesktopInput.Output] {
@@ -118,6 +138,7 @@ package enum GyroInput {
             let show = aim - behind
             let x = show.x.rounded(.towardZero), y = show.y.rounded(.towardZero)
             owed -= SIMD2(x, y)
+            if pressed { strayed += SIMD2(x, y) }
             return x == 0 && y == 0 ? [] : [.move(x, y)]
         }
 
@@ -138,13 +159,15 @@ package enum GyroInput {
             bend += ((rate - last.rate) / elapsed - bend) * (1 - exp(-elapsed / Self.recent))
             usual += (min(elapsed, 0.02) - usual) * 0.02
             self.last = next; glided = 0; turned += elapsed
-            if down, !pressed { pressedAt = now }
-            pressed = down
+            away += SIMD2(turn.x, turn.y) * elapsed
+            let clicked = press(down, at: now)
             let before = level ?? pull, after = before + (pull - before) * (1 - exp(-elapsed / Self.follow))
             let falls = after - pull
             level = after; still = falls > Self.moving && pull - falls * Self.soon / Self.follow < Self.gone
-            if still { owed = .zero; ahead = .zero; kept = .zero; behind = .zero }
-            guard turned > Self.settle, !still else { eased = now; return [] }
+            if waits, now - pressedAt >= Self.again || hypot(away.x, away.y) >= Self.leaves { waits = false }
+            if still || waits { owed = .zero; ahead = .zero; kept = .zero; behind = .zero }
+            if clicked { eased = now; return strayed == .zero ? [] : [.move(-strayed.x, -strayed.y)] }
+            guard turned > Self.settle, !still, !waits else { eased = now; return [] }
             let start = owed + ahead - kept
             // Between two reports the rate changes evenly: the mean of both, not the newer one, is the way turned.
             let step = (last.rate + rate) * (elapsed / 2), hold = back(pace, at: now), left = exp(-since / Self.blend)
@@ -157,7 +180,7 @@ package enum GyroInput {
 
         /// Between the reports, on a steady beat: goes on through a silence of the link.
         package mutating func glide(at now: Double) -> [DesktopInput.Output] {
-            guard let last, turned > Self.settle, !still else { return [] }
+            guard let last, turned > Self.settle, !still, !waits else { return [] }
             let since = now - last.at
             guard since > (usual < Self.late ? Self.late : 0), since > glided, since < Self.glides else { return [] }
             let start = owed + ahead - kept
